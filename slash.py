@@ -1162,7 +1162,44 @@ def main():
     return True
 
 
+CURRENT_VERSION = "1.0"
+VERSION_CHECK_URL = "https://gist.githubusercontent.com/snkgamingpl-droid/13246ad515a3d78cd1713af474798d70/raw/Version.txt"
+TELEGRAM_BOT_URL = "https://t.me/Slash_account_genrator_bot"
+
+
+def _open_telegram_bot():
+    import subprocess, webbrowser
+    if shutil.which("termux-open-url"):
+        subprocess.Popen(["termux-open-url", TELEGRAM_BOT_URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    elif shutil.which("am"):
+        subprocess.Popen(["am", "start", "-a", "android.intent.action.VIEW", "-d", TELEGRAM_BOT_URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        webbrowser.open(TELEGRAM_BOT_URL)
+
+
+def check_for_updates():
+    """Check remote Version.txt; block outdated versions and redirect to Telegram bot."""
+    try:
+        r = requests.get(VERSION_CHECK_URL, timeout=6)
+        if r.status_code != 200:
+            return
+        remote_ver = r.text.strip().splitlines()[0].strip()
+        if not remote_ver or len(remote_ver) > 20 or "<" in remote_ver:
+            return
+        if remote_ver != CURRENT_VERSION:
+            print(f"\n  {RED}✗ Outdated version (v{CURRENT_VERSION})!{RST} {CREAM}New v{remote_ver} is out.{RST}")
+            print(f"  {CYAN}▶ Redirecting to Telegram Bot:{RST} {YELLOW}{TELEGRAM_BOT_URL}{RST}\n")
+            _open_telegram_bot()
+            time.sleep(1)
+            sys.exit(0)
+    except SystemExit:
+        raise
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    check_for_updates()
     try:
         while True:
             cont = main()
