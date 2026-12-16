@@ -1162,7 +1162,7 @@ def main():
     return True
 
 
-CURRENT_VERSION = "1.0"
+CURRENT_VERSION = "1.1"
 VERSION_CHECK_URL = "https://gist.githubusercontent.com/snkgamingpl-droid/13246ad515a3d78cd1713af474798d70/raw/Version.txt"
 TELEGRAM_BOT_URL = "https://t.me/Slash_account_genrator_bot"
 
