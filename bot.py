@@ -4,8 +4,10 @@ Telegram File & Update Distribution Bot for @Slash_account_genrator_bot
 Supports both Termux (polling) and Render.com 24/7 cloud hosting (webhook).
 """
 
+import glob
 import os
 import sys
+import threading
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, Update
 
@@ -26,6 +28,44 @@ if not BOT_TOKEN:
     sys.exit(1)
 
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
+CACHED_VIDEO_FILE_ID = None
+
+
+def _find_video_file():
+    if os.path.exists(VIDEO_FILE):
+        return VIDEO_FILE
+    mp4s = sorted(glob.glob(os.path.join(BASE_DIR, "*.mp4")))
+    return mp4s[0] if mp4s else None
+
+
+def _send_setup_video(chat_id):
+    global CACHED_VIDEO_FILE_ID
+    try:
+        if CACHED_VIDEO_FILE_ID:
+            bot.send_video(
+                chat_id,
+                CACHED_VIDEO_FILE_ID,
+                caption="🎥 <b>Termux Setup Tutorial Video</b>",
+                timeout=60,
+            )
+            return
+
+        vpath = _find_video_file()
+        if not vpath:
+            return
+
+        with open(vpath, "rb") as v:
+            msg = bot.send_video(
+                chat_id,
+                v,
+                caption="🎥 <b>Termux Setup Tutorial Video</b>",
+                supports_streaming=True,
+                timeout=120,
+            )
+        if msg and getattr(msg, "video", None):
+            CACHED_VIDEO_FILE_ID = msg.video.file_id
+    except Exception as e:
+        print(f"Video send error: {e}")
 
 
 @bot.message_handler(commands=["start"])
@@ -81,9 +121,8 @@ def handle_callback(call):
     )
     bot.send_message(chat_id, setup_msg)
 
-    if os.path.exists(VIDEO_FILE):
-        with open(VIDEO_FILE, "rb") as v:
-            bot.send_video(chat_id, v, caption="🎥 <b>Termux Setup Tutorial Video</b>")
+    if CACHED_VIDEO_FILE_ID or _find_video_file():
+        threading.Thread(target=_send_setup_video, args=(chat_id,), daemon=True).start()
 
 
 if __name__ == "__main__":
