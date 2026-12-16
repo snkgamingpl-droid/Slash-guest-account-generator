@@ -158,18 +158,18 @@ BOLD = "\033[1m"
 DIM = "\033[2m"
 CYAN = "\033[38;2;56;189;248m"
 GREEN = "\033[38;2;74;222;128m"
-YELLOW = "\033[38;2;251;191;36m"
+YELLOW = "\033[38;2;251;146;60m"
 RED = "\033[38;2;248;113;113m"
 MAGENTA = "\033[38;2;245;158;11m"
 BLUE = "\033[38;2;96;165;250m"
 WHITE = "\033[38;2;248;250;252m"
 BG_BLACK = "\033[40m"
 
-GOLD = "\033[38;2;245;158;11m"
-CREAM = "\033[38;2;254;243;199m"
-AMBER = "\033[38;2;234;88;12m"
+GOLD = "\033[38;2;239;68;68m"
+CREAM = "\033[38;2;254;215;170m"
+AMBER = "\033[38;2;185;28;28m"
 INSTA_PINK = "\033[38;2;244;63;94m"
-MUTED = "\033[38;2;148;163;184m"
+MUTED = "\033[38;2;168;162;158m"
 
 print_lock = threading.Lock()
 file_lock = threading.RLock()
@@ -246,19 +246,19 @@ def _box_row(border_col: str, left: str, inner: str, right: str, width: int = 54
 
 
 def _grad_rgb(t: float):
-    """Symmetric Cream -> Gold -> Deep Amber -> Gold -> Cream gradient."""
+    """Symmetric Crimson -> Red -> Ember Orange -> Red -> Crimson gradient."""
     t = t % 1.0
     d = abs(t - 0.5) * 2.0
-    c_mid = (234, 88, 12)
-    c_gold = (245, 178, 36)
-    c_edge = (254, 243, 199)
-    if d < 0.55:
-        k = d / 0.55
+    c_mid = (185, 28, 28)
+    c_gold = (239, 68, 68)
+    c_edge = (251, 146, 60)
+    if d < 0.50:
+        k = d / 0.50
         r = int(c_mid[0] + (c_gold[0] - c_mid[0]) * k)
         g = int(c_mid[1] + (c_gold[1] - c_mid[1]) * k)
         b = int(c_mid[2] + (c_gold[2] - c_mid[2]) * k)
     else:
-        k = (d - 0.55) / 0.45
+        k = (d - 0.50) / 0.50
         r = int(c_gold[0] + (c_edge[0] - c_gold[0]) * k)
         g = int(c_gold[1] + (c_edge[1] - c_gold[1]) * k)
         b = int(c_gold[2] + (c_edge[2] - c_gold[2]) * k)
@@ -363,7 +363,7 @@ def banner():
     top_1 = f"{INSTA_PINK}◎{RST}  {WHITE}{BOLD}DM ON INSTA{RST}  {INSTA_PINK}◎{RST}"
     top_2 = f"{GOLD}♛{RST}  {YELLOW}{BOLD}@ s u s h a n s l y{RST}  {GOLD}♛{RST}"
     div_top = "─" * 30
-    sub_txt = f"{GOLD}♛{RST}  {CREAM}{BOLD}BY SLASH !! Edition{RST}  {GOLD}♛{RST}"
+    sub_txt = f"{GOLD}◈{RST}  {CREAM}{BOLD}BY SLASH !! CRIMSON EMBER{RST}  {GOLD}◈{RST}"
     div_bot = "─" * 16 + " ♛ " + "─" * 16
 
     with print_lock:
@@ -1090,7 +1090,7 @@ def main():
                 bar_chars = []
                 for j in range(bar_w):
                     if j < filled:
-                        bar_chars.append(f"{_grad_rgb((j / max(1, bar_w - 1)) + phase)}━")
+                        bar_chars.append(f"{_grad_rgb((j / max(1, bar_w - 1)) + phase)}▰")
                     elif j == pulse_pos:
                         bar_chars.append(f"{CREAM}{BOLD}◆{RST}")
                     elif abs(j - pulse_pos) == 1:
@@ -1138,12 +1138,12 @@ def main():
     # Final Dashboard Card
     print()
     with print_lock:
-        print("  " + _grad_line("╔" + "═" * 52 + "╗", bold=False))
-        print(_box_row(GOLD, "║", f"  {GOLD}♛{RST} {CREAM}{BOLD}GENERATION COMPLETE{RST}", "║", 54))
-        print("  " + _grad_line("╠" + "═" * 52 + "╣", bold=False))
-        print(_box_row(GOLD, "║", f"  {GOLD}◈{RST} {MUTED}Created  ›{RST} {GREEN}{BOLD}{counters['success']} / {total}{RST} {MUTED}({succ_pct}%){RST}", "║", 54))
-        print(_box_row(GOLD, "║", f"  {GOLD}▸{RST} {MUTED}Speed    ›{RST} {YELLOW}{BOLD}{rate:.1f} acc/s{RST} {MUTED}• {elapsed:.1f}s total{RST}", "║", 54))
-        print(_box_row(GOLD, "║", f"  {GOLD}✦{RST} {MUTED}File     ›{RST} {CREAM}{ACCOUNTS_TXT_FILE}{RST}", "║", 54))
+        print("  " + _grad_line("╭" + "─" * 52 + "╮", bold=False))
+        print(_box_row(GOLD, "│", f"  {GOLD}◈{RST} {CREAM}{BOLD}GENERATION COMPLETE{RST}", "│", 54))
+        print("  " + _grad_line("├" + "─" * 52 + "┤", bold=False))
+        print(_box_row(GOLD, "│", f"  {GOLD}◈{RST} {MUTED}Created  ›{RST} {GREEN}{BOLD}{counters['success']} / {total}{RST} {MUTED}({succ_pct}%){RST}", "│", 54))
+        print(_box_row(GOLD, "│", f"  {GOLD}▸{RST} {MUTED}Speed    ›{RST} {YELLOW}{BOLD}{rate:.1f} acc/s{RST} {MUTED}• {elapsed:.1f}s total{RST}", "│", 54))
+        print(_box_row(GOLD, "│", f"  {GOLD}✦{RST} {MUTED}File     ›{RST} {CREAM}{ACCOUNTS_TXT_FILE}{RST}", "│", 54))
         if counters["success"] == 0:
             st_txt = f"{RED}{BOLD}NO ACCOUNTS CREATED{RST}"
             st_ic = f"{RED}✗{RST}"
@@ -1153,8 +1153,8 @@ def main():
         else:
             st_txt = f"{GREEN}{BOLD}ALL ACCOUNTS VERIFIED & SAVED{RST}"
             st_ic = f"{GREEN}✓{RST}"
-        print(_box_row(GOLD, "║", f"  {st_ic} {MUTED}Status   ›{RST} {st_txt}", "║", 54))
-        print("  " + _grad_line("╚" + "═" * 52 + "╝", bold=False))
+        print(_box_row(GOLD, "│", f"  {st_ic} {MUTED}Status   ›{RST} {st_txt}", "│", 54))
+        print("  " + _grad_line("╰" + "─" * 52 + "╯", bold=False))
         print()
 
     typewriter(f"  ♛ DONE! Check {ACCOUNTS_TXT_FILE} ♛", GOLD, 0.025)
