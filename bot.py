@@ -11,6 +11,7 @@ from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, Update
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPT_FILE = os.path.join(BASE_DIR, "slash.py")
+VIDEO_FILE = os.path.join(BASE_DIR, "setup.mp4")
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 if not BOT_TOKEN:
@@ -69,13 +70,20 @@ def handle_callback(call):
         bot.send_document(chat_id, f, caption="✅ Latest <b>slash.py</b>")
 
     setup_msg = (
-        "<b>Termux Setup Commands (1-Time):</b>\n"
-        "<pre>pkg update && pkg install python tor -y\n"
-        "pip install requests pysocks pycryptodome urllib3\n"
-        "python slash.py</pre>\n\n"
-        "<i>Future me jab naya update aayega, script khud aapko yahan bhej degi.</i>"
+        "<b>Termux Setup (3 Easy Steps):</b>\n\n"
+        "<b>1️⃣ Step 1 (1-Time Install):</b>\n"
+        "<pre>termux-setup-storage; pkg update -y &amp;&amp; pkg install python tor -y &amp;&amp; pip install requests pysocks pycryptodome urllib3</pre>\n\n"
+        "<b>2️⃣ Step 2 (Open Folder):</b>\n"
+        "<pre>cd /storage/emulated/0/Download/Telegram/ 2&gt;/dev/null || cd /storage/emulated/0/Download/</pre>\n\n"
+        "<b>3️⃣ Step 3 (Run Script):</b>\n"
+        "<pre>python slash.py</pre>\n\n"
+        "<i>Note: Telegram se slash.py ko Save to Downloads karne ke baad ek-ek karke teeno commands chalayein.</i>"
     )
     bot.send_message(chat_id, setup_msg)
+
+    if os.path.exists(VIDEO_FILE):
+        with open(VIDEO_FILE, "rb") as v:
+            bot.send_video(chat_id, v, caption="🎥 <b>Termux Setup Tutorial Video</b>")
 
 
 if __name__ == "__main__":
