@@ -156,20 +156,20 @@ import re as _re
 RST = "\033[0m"
 BOLD = "\033[1m"
 DIM = "\033[2m"
-CYAN = "\033[38;2;56;189;248m"
+CYAN = "\033[38;2;34;211;238m"
 GREEN = "\033[38;2;74;222;128m"
-YELLOW = "\033[38;2;251;146;60m"
+YELLOW = "\033[38;2;250;204;21m"
 RED = "\033[38;2;248;113;113m"
 MAGENTA = "\033[38;2;245;158;11m"
 BLUE = "\033[38;2;96;165;250m"
 WHITE = "\033[38;2;248;250;252m"
 BG_BLACK = "\033[40m"
 
-GOLD = "\033[38;2;239;68;68m"
-CREAM = "\033[38;2;254;215;170m"
-AMBER = "\033[38;2;185;28;28m"
-INSTA_PINK = "\033[38;2;244;63;94m"
-MUTED = "\033[38;2;168;162;158m"
+GOLD = "\033[38;2;192;132;252m"
+CREAM = "\033[38;2;248;250;252m"
+AMBER = "\033[38;2;168;85;247m"
+INSTA_PINK = "\033[38;2;244;114;182m"
+MUTED = "\033[38;2;148;163;184m"
 
 print_lock = threading.Lock()
 file_lock = threading.RLock()
@@ -246,23 +246,38 @@ def _box_row(border_col: str, left: str, inner: str, right: str, width: int = 54
 
 
 def _grad_rgb(t: float):
-    """Symmetric Crimson -> Red -> Ember Orange -> Red -> Crimson gradient."""
+    """Symmetric Electric Violet -> Neon Cyan -> Luxury Gold gradient."""
     t = t % 1.0
     d = abs(t - 0.5) * 2.0
-    c_mid = (185, 28, 28)
-    c_gold = (239, 68, 68)
-    c_edge = (251, 146, 60)
+    c_violet = (168, 85, 247)
+    c_cyan = (34, 211, 238)
+    c_gold = (250, 204, 21)
     if d < 0.50:
         k = d / 0.50
-        r = int(c_mid[0] + (c_gold[0] - c_mid[0]) * k)
-        g = int(c_mid[1] + (c_gold[1] - c_mid[1]) * k)
-        b = int(c_mid[2] + (c_gold[2] - c_mid[2]) * k)
+        r = int(c_violet[0] + (c_cyan[0] - c_violet[0]) * k)
+        g = int(c_violet[1] + (c_cyan[1] - c_violet[1]) * k)
+        b = int(c_violet[2] + (c_cyan[2] - c_violet[2]) * k)
     else:
         k = (d - 0.50) / 0.50
-        r = int(c_gold[0] + (c_edge[0] - c_gold[0]) * k)
-        g = int(c_gold[1] + (c_edge[1] - c_gold[1]) * k)
-        b = int(c_gold[2] + (c_edge[2] - c_gold[2]) * k)
+        r = int(c_cyan[0] + (c_gold[0] - c_cyan[0]) * k)
+        g = int(c_cyan[1] + (c_gold[1] - c_cyan[1]) * k)
+        b = int(c_cyan[2] + (c_gold[2] - c_cyan[2]) * k)
     return f"\033[38;2;{r};{g};{b}m"
+
+
+def _render_spectrum_row(phase: float, cols: int = 48) -> str:
+    """Render a smooth animated audio-spectrum equalizer row."""
+    from math import sin, cos
+    bars = "▁▂▃▄▅▆▇█"
+    out = []
+    ph = phase * 6.2831853
+    for c in range(cols):
+        nx = c / max(1, cols - 1)
+        amp = 0.5 + 0.35 * sin(nx * 14.0 - ph * 2.0) + 0.15 * cos(nx * 27.0 + ph * 3.0)
+        idx = max(0, min(7, int(amp * 7.99)))
+        col_code = _grad_rgb(nx + phase)
+        out.append(f"{col_code}{bars[idx]}")
+    return "".join(out) + RST
 
 
 def _grad_line(text: str, bold: bool = True, phase: float = 0.0) -> str:
@@ -363,7 +378,7 @@ def banner():
     top_1 = f"{INSTA_PINK}◎{RST}  {WHITE}{BOLD}DM ON INSTA{RST}  {INSTA_PINK}◎{RST}"
     top_2 = f"{GOLD}♛{RST}  {YELLOW}{BOLD}@ s u s h a n s l y{RST}  {GOLD}♛{RST}"
     div_top = "─" * 30
-    sub_txt = f"{GOLD}◈{RST}  {CREAM}{BOLD}BY SLASH !! CRIMSON EMBER{RST}  {GOLD}◈{RST}"
+    sub_txt = f"{GOLD}◈{RST}  {CREAM}{BOLD}BY SLASH !! EDITION{RST}  {GOLD}◈{RST}"
     div_bot = "─" * 16 + " ♛ " + "─" * 16
 
     with print_lock:
@@ -1078,7 +1093,8 @@ def main():
             box_w = max(54, min(84, _term_cols() - 4))
             inner_w = box_w - 2
             wave_cols = inner_w - 4
-            wave_rows = _render_wave_rows(phase, cols=wave_cols, rows=4)
+            wave_rows = _render_wave_rows(phase, cols=wave_cols, rows=3)
+            spec_row = _render_spectrum_row(phase, cols=wave_cols)
             with print_lock:
                 done_now = counters["success"]
                 err_cnt = counters["failed"]
@@ -1104,7 +1120,7 @@ def main():
                     _box_row(GOLD, "│", f"  {wave_rows[0]}", "│", box_w),
                     _box_row(GOLD, "│", f"  {wave_rows[1]}", "│", box_w),
                     _box_row(GOLD, "│", f"  {wave_rows[2]}", "│", box_w),
-                    _box_row(GOLD, "│", f"  {wave_rows[3]}", "│", box_w),
+                    _box_row(GOLD, "│", f"  {spec_row}", "│", box_w),
                     "  " + _grad_line("├" + "─" * inner_w + "┤", bold=False, phase=(phase + 0.25) % 1.0),
                     _box_row(GOLD, "│", f"  {blink} {GOLD}{sp}{RST} {CREAM}{BOLD}CREATING{dt_str}{RST}  {GREEN}{done_now}/{total}{RST} {MUTED}• {el:.0f}s • {spd:.1f}/s{RST}", "│", box_w),
                     _box_row(GOLD, "│", f"  [{bar_str}] {CREAM}{BOLD}{pct:>3}%{RST}  {YELLOW}{threads}T{RST}", "│", box_w),
@@ -1199,7 +1215,7 @@ def check_for_updates():
 
 
 if __name__ == "__main__":
-    check_for_updates()
+    # check_for_updates()  # Disabled for local testing
     try:
         while True:
             cont = main()
