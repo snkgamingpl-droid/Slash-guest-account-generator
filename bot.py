@@ -11,6 +11,11 @@ import threading
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, Update
 
+try:
+    from telebot.types import CopyTextButton
+except ImportError:
+    CopyTextButton = None
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 SCRIPT_FILE = os.path.join(BASE_DIR, "slash.py")
 VIDEO_FILE = os.path.join(BASE_DIR, "setup.mp4")
@@ -27,8 +32,54 @@ if not BOT_TOKEN:
     print("Error: BOT_TOKEN is required.")
     sys.exit(1)
 
+# --- Force-Join Channel Setup ---
+FORCE_CHANNEL_ID = os.environ.get("FORCE_CHANNEL_ID", "-1005941047766").strip()
+FORCE_CHANNEL_URL = os.environ.get(
+    "FORCE_CHANNEL_URL",
+    "https://t.me/+chR4EBkydXoyYTll",
+).strip()
+
 bot = telebot.TeleBot(BOT_TOKEN, parse_mode="HTML")
 CACHED_VIDEO_FILE_ID = None
+
+
+def _get_channel_url():
+    if FORCE_CHANNEL_URL:
+        return FORCE_CHANNEL_URL
+    if FORCE_CHANNEL_ID.startswith("@"):
+        return f"https://t.me/{FORCE_CHANNEL_ID.lstrip('@')}"
+    return ""
+
+
+def _is_user_joined(user_id):
+    if not FORCE_CHANNEL_ID:
+        return True
+    try:
+        member = bot.get_chat_member(FORCE_CHANNEL_ID, user_id)
+        return member.status in ("member", "administrator", "creator") or (
+            member.status == "restricted" and getattr(member, "is_member", False)
+        )
+    except Exception as e:
+        print(f"Force-join check error (is bot admin in {FORCE_CHANNEL_ID}?): {e}")
+        return False
+
+
+def _send_force_join_message(chat_id, message_id=None):
+    kb = InlineKeyboardMarkup()
+    channel_url = _get_channel_url()
+    if channel_url:
+        kb.row(InlineKeyboardButton("📢 Join Channel", url=channel_url))
+    kb.row(InlineKeyboardButton("✅ Joined / Verify", callback_data="check_join"))
+
+    text = (
+        "🔒 <b>Channel Join Required!</b>\n\n"
+        "<code>slash.py</code> file download karne ke liye pehle hamara "
+        "channel join karein, phir <b>✅ Joined / Verify</b> par click karein."
+    )
+    if message_id:
+        bot.edit_message_text(text, chat_id, message_id, reply_markup=kb)
+    else:
+        bot.send_message(chat_id, text, reply_markup=kb)
 
 
 def _find_video_file():
@@ -68,6 +119,52 @@ def _send_setup_video(chat_id):
         print(f"Video send error: {e}")
 
 
+def _send_slash_bundle(chat_id, message_id=None):
+    if not os.path.exists(SCRIPT_FILE):
+        bot.send_message(chat_id, "⚠️ <code>slash.py</code> server par nahi mili.")
+        return
+
+    if message_id:
+        bot.edit_message_text(
+            "⏳ Sending latest <code>slash.py</code>...",
+            chat_id,
+            message_id,
+        )
+
+    with open(SCRIPT_FILE, "rb") as f:
+        bot.send_document(chat_id, f, caption="✅ Latest <b>slash.py</b>")
+
+    setup_msg = (
+        "<b>Termux Setup (3 Easy Steps):</b>\n\n"
+        "<b>1️⃣ Step 1 (1-Time Install):</b>\n"
+        "<pre>termux-setup-storage; pkg update -y &amp;&amp; pkg install python tor -y &amp;&amp; pip install requests pysocks pycryptodome urllib3</pre>\n\n"
+        "<b>2️⃣ Step 2 (Open Folder):</b>\n"
+        "<pre>cd /storage/emulated/0/Download/Telegram/ 2&gt;/dev/null || cd /storage/emulated/0/Download/</pre>\n\n"
+        "<b>3️⃣ Step 3 (Run Script):</b>\n"
+        "<pre># Run script\npython slash.py</pre>\n\n"
+        "<i>Note: Telegram se slash.py ko Save to Downloads karne ke baad ek-ek karke teeno commands chalayein.</i>"
+    )
+
+    copy_kb = None
+    if CopyTextButton is not None:
+        try:
+            copy_kb = InlineKeyboardMarkup()
+            copy_kb.row(
+                InlineKeyboardButton(
+                    "📋 Copy Step 3 (python slash.py)",
+                    copy_text=CopyTextButton(text="python slash.py"),
+                )
+            )
+        except Exception as e:
+            print(f"CopyTextButton fallback: {e}")
+            copy_kb = None
+
+    bot.send_message(chat_id, setup_msg, reply_markup=copy_kb)
+
+    if CACHED_VIDEO_FILE_ID or _find_video_file():
+        threading.Thread(target=_send_setup_video, args=(chat_id,), daemon=True).start()
+
+
 @bot.message_handler(commands=["start"])
 def handle_start(message):
     kb = InlineKeyboardMarkup()
@@ -83,12 +180,13 @@ def handle_start(message):
     )
 
 
-@bot.callback_query_handler(func=lambda call: call.data in ("dl_yes", "dl_no"))
+@bot.callback_query_handler(func=lambda call: call.data in ("dl_yes", "dl_no", "check_join"))
 def handle_callback(call):
-    bot.answer_callback_query(call.id)
     chat_id = call.message.chat.id
+    user_id = call.from_user.id
 
     if call.data == "dl_no":
+        bot.answer_callback_query(call.id)
         bot.edit_message_text(
             "Okay! Jab download karna ho tab <code>/start</code> bhej dena.",
             chat_id,
@@ -96,33 +194,25 @@ def handle_callback(call):
         )
         return
 
-    if not os.path.exists(SCRIPT_FILE):
-        bot.send_message(chat_id, "⚠️ <code>slash.py</code> server par nahi mili.")
+    if call.data == "check_join":
+        if not _is_user_joined(user_id):
+            bot.answer_callback_query(
+                call.id,
+                "❌ Aapne abhi tak channel join nahi kiya! Pehle join karein.",
+                show_alert=True,
+            )
+            return
+        bot.answer_callback_query(call.id, "✅ Verified! File bhej raha hoon...")
+        _send_slash_bundle(chat_id, call.message.message_id)
         return
 
-    bot.edit_message_text(
-        "⏳ Sending latest <code>slash.py</code>...",
-        chat_id,
-        call.message.message_id,
-    )
+    # dl_yes
+    bot.answer_callback_query(call.id)
+    if not _is_user_joined(user_id):
+        _send_force_join_message(chat_id, call.message.message_id)
+        return
 
-    with open(SCRIPT_FILE, "rb") as f:
-        bot.send_document(chat_id, f, caption="✅ Latest <b>slash.py</b>")
-
-    setup_msg = (
-        "<b>Termux Setup (3 Easy Steps):</b>\n\n"
-        "<b>1️⃣ Step 1 (1-Time Install):</b>\n"
-        "<pre>termux-setup-storage; pkg update -y &amp;&amp; pkg install python tor -y &amp;&amp; pip install requests pysocks pycryptodome urllib3</pre>\n\n"
-        "<b>2️⃣ Step 2 (Open Folder):</b>\n"
-        "<pre>cd /storage/emulated/0/Download/Telegram/ 2&gt;/dev/null || cd /storage/emulated/0/Download/</pre>\n\n"
-        "<b>3️⃣ Step 3 (Run Script):</b>\n"
-        "<pre>python slash.py</pre>\n\n"
-        "<i>Note: Telegram se slash.py ko Save to Downloads karne ke baad ek-ek karke teeno commands chalayein.</i>"
-    )
-    bot.send_message(chat_id, setup_msg)
-
-    if CACHED_VIDEO_FILE_ID or _find_video_file():
-        threading.Thread(target=_send_setup_video, args=(chat_id,), daemon=True).start()
+    _send_slash_bundle(chat_id, call.message.message_id)
 
 
 if __name__ == "__main__":
