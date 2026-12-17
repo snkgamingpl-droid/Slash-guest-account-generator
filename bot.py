@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 # Telegram File & Update Distribution Bot for @Slash_account_genrator_bot
-# Supports Termux (polling#!/usr/bin/env python3
-# Telegram File & Update Distribution Bot for @Slash_account_genrator_bot
 # Supports both Termux (polling) and Render.com 24/7 cloud hosting (webhook).
 
 import glob
@@ -245,61 +243,6 @@ if __name__ == "__main__":
                 bot.process_new_updates([update])
                 return "", 200
             abort(403)
-
-        bot.remove_webhook()
-        bot.set_webhook(url=webhook_url)
-        print(f"Cloud Webhook active on port {port}")
-        app.run(host="0.0.0.0", port=int(port))
-    else:
-        bot.remove_webhook()
-        print("Bot is running... Press Ctrl+C to stop.")
-        bot.infinity_polling(skip_pending=True)s,
-                    "image_url": qr["image_url"],
-                    "status": qr["status"],
-                }), 200
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
-
-        @app.route("/check-payment/<qr_id>", methods=["GET"])
-        def check_payment(qr_id):
-            if rzp_client is None:
-                return jsonify({"error": "Razorpay keys not configured on Render"}), 503
-            with qr_lock:
-                if qr_id in verified_qrs:
-                    return jsonify({"qr_id": qr_id, "paid": True}), 200
-            try:
-                qr = rzp_client.qrcode.fetch(qr_id)
-                paid = qr.get("payments_count_received", 0) > 0
-                if paid:
-                    with qr_lock:
-                        verified_qrs.add(qr_id)
-                return jsonify({
-                    "qr_id": qr_id,
-                    "paid": paid,
-                    "amount_received": qr.get("payments_amount_received", 0) / 100,
-                }), 200
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
-
-        @app.route("/razorpay-webhook", methods=["POST"])
-        def razorpay_webhook():
-            if rzp_client is None or not RZP_WEBHOOK_SECRET:
-                return jsonify({"error": "Webhook secret not configured"}), 503
-            body = request.get_data(as_text=True)
-            sig = request.headers.get("X-Razorpay-Signature", "")
-            try:
-                rzp_client.utility.verify_webhook_signature(
-                    body, sig, RZP_WEBHOOK_SECRET
-                )
-            except razorpay.errors.SignatureVerificationError:
-                return jsonify({"error": "Invalid signature"}), 400
-
-            event = request.get_json(silent=True) or {}
-            if event.get("event") == "qr_code.credited":
-                qr_id = event["payload"]["qr_code"]["entity"]["id"]
-                with qr_lock:
-                    verified_qrs.add(qr_id)
-            return jsonify({"ok": True}), 200
 
         bot.remove_webhook()
         bot.set_webhook(url=webhook_url)
