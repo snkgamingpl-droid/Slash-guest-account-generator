@@ -1,12 +1,14 @@
-```python
 #!/usr/bin/env python3
 # Telegram File & Update Distribution Bot for @Slash_account_genrator_bot
-# Supports both Termux (polling) and Render.com 24/7 cloud hosting (webhook).
+# Supports Termux (polling) and Render.com 24/7 webhook with Razorpay dynamic QR
+# (starts at 4 units = Rs 1, auto-scaling, no upper cap).
 
 import glob
+import math
 import os
 import sys
 import threading
+import time
 import telebot
 from telebot.types import InlineKeyboardMarkup, InlineKeyboardButton, Update
 
@@ -226,11 +228,28 @@ if __name__ == "__main__":
     render_url = os.environ.get("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
 
     if port and render_url:
-        from flask import Flask, request, abort
+        import razorpay
+        from flask import Flask, request, abort, jsonify
 
         app = Flask(__name__)
         webhook_path = f"/{BOT_TOKEN}"
         webhook_url = f"{render_url}{webhook_path}"
+
+        RZP_KEY_ID = os.environ.get("RAZORPAY_KEY_ID", "").strip()
+        RZP_KEY_SECRET = os.environ.get("RAZORPAY_KEY_SECRET", "").strip()
+        RZP_WEBHOOK_SECRET = os.environ.get("RAZORPAY_WEBHOOK_SECRET", "").strip()
+
+        rzp_client = (
+            razorpay.Client(auth=(RZP_KEY_ID, RZP_KEY_SECRET))
+            if (RZP_KEY_ID and RZP_KEY_SECRET)
+            else None
+        )
+        verified_qrs = set()
+        qr_lock = threading.Lock()
+        UNITS_PER_RUPEE = 4  # Starts at 4 units = Rs 1, auto-scales upward with no upper cap
+
+        def calculate_amount_rs(qty):
+            return math.ceil(qty / UNITS_PER_RUPEE)
 
         @app.route("/", methods=["GET"])
         def health():
@@ -245,15 +264,36 @@ if __name__ == "__main__":
                 return "", 200
             abort(403)
 
-        bot.remove_webhook()
-        bot.set_webhook(url=webhook_url)
-        print(f"Cloud Webhook active on port {port}")
-        app.run(host="0.0.0.0", port=int(port))
-    else:
-        bot.remove_webhook()
-        print("Bot is running... Press Ctrl+C to stop.")
-        bot.infinity_polling(skip_pending=True)
-```                   "qty": qty,
+        @app.route("/create-qr", methods=["POST"])
+        def create_qr():
+            if rzp_client is None:
+                return jsonify({"error": "Razorpay keys not configured on Render"}), 503
+
+            data = request.get_json(silent=True) or {}
+            try:
+                qty = int(data.get("qty", UNITS_PER_RUPEE))
+                if qty < UNITS_PER_RUPEE:
+                    raise ValueError()
+            except (TypeError, ValueError):
+                return jsonify({
+                    "error": f"Minimum qty is {UNITS_PER_RUPEE} units (Rs 1)"
+                }), 400
+
+            amount_rs = calculate_amount_rs(qty)
+            billable_units = amount_rs * UNITS_PER_RUPEE
+            try:
+                qr = rzp_client.qrcode.create({
+                    "type": "upi_qr",
+                    "name": "SLASH Digital",
+                    "usage": "single_use",
+                    "fixed_amount": True,
+                    "payment_amount": amount_rs * 100,  # paise
+                    "description": f"{qty} units (Rs {amount_rs})",
+                    "close_by": int(time.time()) + 600,
+                })
+                return jsonify({
+                    "qr_id": qr["id"],
+                    "qty": qty,
                     "billable_units": billable_units,
                     "amount": amount_rs,
                     "image_url": qr["image_url"],
