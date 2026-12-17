@@ -82,6 +82,22 @@ def _send_force_join_message(chat_id, message_id=None):
         bot.send_message(chat_id, text, reply_markup=kb)
 
 
+def _send_download_prompt(chat_id, message_id=None):
+    kb = InlineKeyboardMarkup()
+    kb.row(
+        InlineKeyboardButton("✅ Yes, Download", callback_data="dl_yes"),
+        InlineKeyboardButton("❌ No", callback_data="dl_no"),
+    )
+    text = (
+        "<b>Welcome to SLASH Bot!</b>\n\n"
+        "Kya aap latest <code>slash.py</code> file download karna chahte hain?"
+    )
+    if message_id:
+        bot.edit_message_text(text, chat_id, message_id, reply_markup=kb)
+    else:
+        bot.send_message(chat_id, text, reply_markup=kb)
+
+
 def _find_video_file():
     if os.path.exists(VIDEO_FILE):
         return VIDEO_FILE
@@ -167,17 +183,8 @@ def _send_slash_bundle(chat_id, message_id=None):
 
 @bot.message_handler(commands=["start"])
 def handle_start(message):
-    kb = InlineKeyboardMarkup()
-    kb.row(
-        InlineKeyboardButton("✅ Yes, Download", callback_data="dl_yes"),
-        InlineKeyboardButton("❌ No", callback_data="dl_no"),
-    )
-    bot.send_message(
-        message.chat.id,
-        "<b>Welcome to SLASH Bot!</b>\n\n"
-        "Kya aap latest <code>slash.py</code> file download karna chahte hain?",
-        reply_markup=kb,
-    )
+    # Pehle hamesha Join + Verify screen dikhao
+    _send_force_join_message(message.chat.id)
 
 
 @bot.callback_query_handler(func=lambda call: call.data in ("dl_yes", "dl_no", "check_join"))
@@ -202,8 +209,8 @@ def handle_callback(call):
                 show_alert=True,
             )
             return
-        bot.answer_callback_query(call.id, "✅ Verified! File bhej raha hoon...")
-        _send_slash_bundle(chat_id, call.message.message_id)
+        bot.answer_callback_query(call.id, "✅ Verified!")
+        _send_download_prompt(chat_id, call.message.message_id)
         return
 
     # dl_yes
