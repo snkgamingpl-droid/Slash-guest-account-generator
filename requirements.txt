@@ -1,3 +1,2 @@
 PyTelegramBotAPI>=4.20.0
 flask>=3.0.0
-razorpay
